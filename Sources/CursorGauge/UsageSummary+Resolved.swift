@@ -121,15 +121,31 @@ extension UsageSummary {
         return nil
     }
 
+    /// Composer limit + API limit. This is the pool quota percent and the daily budget share.
+    var composerAndApiLimitCents: Int? {
+        guard let cursor = cursorModelsLimitCents, let api = otherModelsLimitCents else { return nil }
+        return cursor + api
+    }
+
+    /// Denominator for quota percent and Today's budget. Prefer Composer + API over a Composer-only cap.
+    var quotaPoolCents: Int? {
+        composerAndApiLimitCents ?? includedLimitCents
+    }
+
+    /// Quota percent from dollars spent against Composer + API, not Cursor's `totalPercentUsed`.
+    var quotaPercent: Double? {
+        if let used = includedUsedCents, let limit = quotaPoolCents, limit > 0 {
+            return UsageMath.poolPercent(usedCents: used, limitCents: limit)
+        }
+        return includedPercentUsed
+    }
+
     /// Total included pool limit in cents:
     /// 1. `overall.limit` if present
     /// 2. `cursorModelsLimitCents + otherModelsLimitCents` when both pools are known
     /// 3. Derived from `includedUsedCents / (includedPercentUsed / 100)`, floored by the plan's minimum
+    /// Individual plans never stay on a Composer-only cap when the API pool is known.
     var includedLimitCents: Int? {
-        if let overallLimit = overall?.limit, overallLimit > 0 {
-            return overallLimit
-        }
-
         let floor = appliesIndividualCreditFloors
             ? UsageCredits.minimumIncludedPoolCents(
                 for: resolvedMembershipType,
@@ -137,17 +153,21 @@ extension UsageSummary {
             )
             : 0
 
+        var limit = 0
+        if let overallLimit = overall?.limit, overallLimit > 0 {
+            limit = overallLimit
+        }
+
         let percent = includedPercentUsed ?? 0
-        var derived = 0
-        if let used = includedUsedCents, percent > 0, percent < 100 {
-            derived = Int((Double(used) / (percent / 100.0)).rounded())
+        if limit == 0, let used = includedUsedCents, percent > 0, percent < 100 {
+            limit = Int((Double(used) / (percent / 100.0)).rounded())
         }
 
-        if let cursorLimit = cursorModelsLimitCents, let apiLimit = otherModelsLimitCents {
-            derived = max(derived, cursorLimit + apiLimit)
+        if appliesIndividualCreditFloors, let combined = composerAndApiLimitCents {
+            limit = max(limit, combined)
         }
 
-        let result = max(derived, floor)
+        let result = max(limit, floor)
         return result > 0 ? result : nil
     }
 

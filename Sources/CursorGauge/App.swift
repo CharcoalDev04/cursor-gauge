@@ -28,11 +28,11 @@ enum CursorGaugeMain {
                     exit(0)
                 }
                 let used = Double(summary.includedUsedCents ?? 0)
-                let pool = Double(summary.includedLimitCents ?? 0)
+                let pool = Double(summary.quotaPoolCents ?? 0)
                 let overage = pool > 0 ? max(used - pool, 0) : 0
                 let onDemandUsed = Double(summary.resolvedOnDemand?.usedCents ?? 0)
                 let overspend = overage + onDemandUsed
-                let percent = min(summary.includedPercentUsed ?? 0, 100)
+                let percent = min(summary.quotaPercent ?? 0, 100)
                 if overspend > 0 {
                     print(String(format: "OK %.0f%% (overspend $%.2f)", percent, overspend / 100.0))
                 } else {

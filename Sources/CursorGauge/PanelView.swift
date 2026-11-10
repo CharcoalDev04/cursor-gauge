@@ -24,7 +24,7 @@ struct PanelView: View {
             }
         }
         .padding(14)
-        .frame(width: 300, alignment: .leading)
+        .frame(width: 400, alignment: .leading)
     }
 
     private var main: some View {
@@ -334,7 +334,7 @@ struct PanelView: View {
             let detail = dollarPair(store.todaySpendCents, store.dailyBudgetCents)
             items.append(StatCell(
                 id: "today",
-                title: L10n.t("today", language),
+                title: L10n.todayTitle(workingDays: store.workingDaysInCycle, language),
                 value: percentText(percent),
                 detail: detail,
                 tone: UsageMath.dailyTone(percent)
@@ -441,6 +441,8 @@ struct PanelView: View {
             Text(stat.title)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
             Text(stat.value)
                 .font(.system(size: 16, weight: .semibold))
                 .monospacedDigit()
@@ -452,7 +454,7 @@ struct PanelView: View {
                 .opacity(stat.detail.isEmpty ? 0 : 1)
         }
         .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 

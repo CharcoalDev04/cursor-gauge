@@ -143,7 +143,7 @@ final class UsageStore: ObservableObject {
         summary?.includedUsedCents
     }
 
-    /// Included pool: `overall.limit` when present, otherwise $200 plus the Other Models cap.
+    /// Included pool: Composer limit + API limit, or `overall.limit` when the two pools are unknown.
     var includedLimitCreditsCents: Int? {
         summary?.includedLimitCents
     }
@@ -158,9 +158,9 @@ final class UsageStore: ObservableObject {
         summary?.includedPercentUsed
     }
 
-    /// Menu-bar quota: blended included % when present, otherwise the first pool %.
+    /// Menu-bar quota: (Composer used + API used) / (Composer limit + API limit).
     var quotaPercentUsed: Double? {
-        includedPercentUsed ?? cursorModelsPercentUsed ?? otherModelsPercentUsed
+        summary?.quotaPercent ?? cursorModelsPercentUsed ?? otherModelsPercentUsed
     }
 
     /// Cursor Models pool (Auto, Composer, Cursor Grok). Percent only — the API has no dollar cap for this pool.
@@ -261,10 +261,10 @@ final class UsageStore: ObservableObject {
         return count > 0 ? count : nil
     }
 
-    /// Total quota divided by working days in the billing cycle.
+    /// (Composer limit + API limit) divided by working days in the billing cycle.
     var dailyBudgetCents: Int? {
-        guard let includedLimitCreditsCents, let workingDaysInCycle else { return nil }
-        return includedLimitCreditsCents / workingDaysInCycle
+        guard let pool = summary?.quotaPoolCents, let workingDaysInCycle else { return nil }
+        return pool / workingDaysInCycle
     }
 
     /// Today's spend as a percentage of the daily budget. Can exceed 100%.

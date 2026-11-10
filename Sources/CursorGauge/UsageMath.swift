@@ -51,6 +51,12 @@ enum UsageMath {
         Int((Double(limit) * percent / 100).rounded())
     }
 
+    /// Spend as a percent of a dollar pool. Can exceed 100.
+    static func poolPercent(usedCents: Int, limitCents: Int) -> Double {
+        guard limitCents > 0 else { return 0 }
+        return Double(usedCents) / Double(limitCents) * 100
+    }
+
     static func gmtLabel(timeZone: TimeZone = .current, date: Date = Date()) -> String {
         let seconds = timeZone.secondsFromGMT(for: date)
         let sign = seconds >= 0 ? "+" : "-"
@@ -84,6 +90,11 @@ enum UsageMath {
         precondition(dailyTone(100) == .warm)
         precondition(dailyTone(101) == .hot)
         precondition(usedCents(limit: 20_000, percent: 98) == 19_600)
+        // Ultra quota is Composer $4,000 + API $400, not the Composer floor alone.
+        precondition(Int(poolPercent(usedCents: 29_027, limitCents: 440_000).rounded()) == 7)
+        precondition(Int(poolPercent(usedCents: 200_000, limitCents: 400_000).rounded()) == 50)
+        precondition(Int(poolPercent(usedCents: 200_000, limitCents: 440_000).rounded()) == 45)
+        precondition((400_000 + 40_000) / 22 == 20_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "pro", otherModelsLimit: nil) == 22_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "pro_plus", otherModelsLimit: nil) == 67_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "ultra", otherModelsLimit: nil) == 440_000)

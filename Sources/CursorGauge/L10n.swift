@@ -18,6 +18,19 @@ enum L10n {
         return days == 1 ? "Resets in 1 day" : "Resets in \(days) days"
     }
 
+    static func workingDays(_ count: Int, _ preference: String) -> String {
+        if resolve(preference) == "th" {
+            return "\(count) วันทำการ"
+        }
+        return count == 1 ? "1 working day" : "\(count) working days"
+    }
+
+    static func todayTitle(workingDays count: Int?, _ preference: String) -> String {
+        let title = t("today", preference)
+        guard let count else { return title }
+        return "\(title) (\(workingDays(count, preference)))"
+    }
+
     static func used(_ used: String, of limit: String, _ preference: String) -> String {
         resolve(preference) == "th" ? "ใช้ไป \(used) จาก \(limit)" : "Used \(used) of \(limit)"
     }
@@ -117,6 +130,11 @@ enum L10n {
         precondition(usageNote("You've used 97% of your included total usage", "th") == "ใช้โควต้าที่รวมมาไป 97%")
         precondition(usageNote("You've used 83% of your included API usage", "th") == "ใช้โควต้า API ไป 83%")
         precondition(usageNote("You've used 97% of your included total usage", "en") == "You've used 97% of your included total usage")
+        precondition(workingDays(22, "th") == "22 วันทำการ")
+        precondition(workingDays(22, "en") == "22 working days")
+        precondition(workingDays(1, "en") == "1 working day")
+        precondition(todayTitle(workingDays: 22, "en") == "Today (22 working days)")
+        precondition(todayTitle(workingDays: 22, "th") == "วันนี้ (22 วันทำการ)")
         precondition(t("composer", "th") == "คอมโพเซอร์")
         let system = resolve("system")
         precondition(system == "th" || system == "en")
