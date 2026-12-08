@@ -140,12 +140,15 @@ extension UsageSummary {
         return includedPercentUsed
     }
 
-    /// Total included pool limit in cents:
-    /// 1. `overall.limit` if present
-    /// 2. `cursorModelsLimitCents + otherModelsLimitCents` when both pools are known
-    /// 3. Derived from `includedUsedCents / (includedPercentUsed / 100)`, floored by the plan's minimum
-    /// Individual plans never stay on a Composer-only cap when the API pool is known.
+    /// Total included pool limit in cents.
+    /// Spend-derived Composer cap + API limit wins when both exist, and is not raised
+    /// to a tier floor or to `overall.limit`. Otherwise `overall.limit`, else
+    /// spend / included percent, else Composer + API, floored at 0% or when unreported.
     var includedLimitCents: Int? {
+        if derivedCursorModelsLimitCents != nil, let combined = composerAndApiLimitCents {
+            return combined
+        }
+
         let floor = appliesIndividualCreditFloors
             ? UsageCredits.minimumIncludedPoolCents(
                 for: resolvedMembershipType,
@@ -199,27 +202,27 @@ extension UsageSummary {
         return UsageMath.usedCents(limit: limit, percent: percent)
     }
 
-    /// Cursor Models pool cap derived from actual Cursor Models spend and `autoPercentUsed`,
-    /// floored by the tier minimum ($200 Pro / $400 Pro+ / $2,000 Ultra).
+    /// Composer cap from spend / `autoPercentUsed` when spend is known and percent > 0.
+    /// Nil at 0%, when percent is missing, or when Composer spend is 0 — use the tier floor then.
+    private var derivedCursorModelsLimitCents: Int? {
+        guard let totalUsed = includedUsedCents,
+              let percent = cursorModelsPercentUsed,
+              percent > 0
+        else { return nil }
+        let cursorUsed = max(totalUsed - (otherModelsUsedCents ?? 0), 0)
+        guard cursorUsed > 0 else { return nil }
+        if percent >= 100 { return cursorUsed }
+        let derived = Int((Double(cursorUsed) / (percent / 100.0)).rounded())
+        return derived > 0 ? derived : nil
+    }
+
+    /// Cursor Models pool cap. Derived from spend even when that cap is below the tier floor.
+    /// At 100%+ with known spend the cap equals spend, so remaining is 0.
+    /// Tier floor ($200 Pro / $600 Pro+ / $4,000 Ultra) applies only at 0% or when spend is unknown.
     var cursorModelsLimitCents: Int? {
-        guard cursorModelsPercentUsed != nil else { return nil }
-        let floor = appliesIndividualCreditFloors
-            ? UsageCredits.minimumCursorModelsCents(for: resolvedMembershipType)
-            : 0
-
-        var derived = 0
-        if let totalUsed = includedUsedCents,
-           let percent = cursorModelsPercentUsed,
-           percent > 0,
-           percent < 100
-        {
-            let apiUsed = otherModelsUsedCents ?? 0
-            let cursorUsed = max(totalUsed - apiUsed, 0)
-            derived = Int((Double(cursorUsed) / (percent / 100.0)).rounded())
-        }
-
-        let result = max(derived, floor)
-        return result > 0 ? result : nil
+        if let derived = derivedCursorModelsLimitCents { return derived }
+        guard cursorModelsPercentUsed != nil, appliesIndividualCreditFloors else { return nil }
+        return UsageCredits.minimumCursorModelsCents(for: resolvedMembershipType)
     }
 
     /// Leading `N` or `N.N` before `%` in Cursor's prose, e.g. "You've used 8% of your included total usage".

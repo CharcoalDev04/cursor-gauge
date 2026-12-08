@@ -98,6 +98,49 @@ enum UsageMath {
         precondition(UsageCredits.minimumIncludedPoolCents(for: "pro", otherModelsLimit: nil) == 22_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "pro_plus", otherModelsLimit: nil) == 67_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "ultra", otherModelsLimit: nil) == 440_000)
+
+        // 98% of recorded Composer spend must not be raised to the Ultra $4,000 / $4,400 floor.
+        func ultraSummary(auto: Double?, api: Double?, total: Int?, apiLimit: Int?, overallLimit: Int?) -> UsageSummary {
+            UsageSummary(
+                billingCycleStart: nil,
+                billingCycleEnd: nil,
+                membershipType: "ultra",
+                limitType: "individual",
+                isUnlimited: nil,
+                autoModelSelectedDisplayMessage: nil,
+                namedModelSelectedDisplayMessage: nil,
+                individualUsage: IndividualUsage(
+                    plan: PlanUsage(
+                        enabled: nil,
+                        used: nil,
+                        limit: apiLimit,
+                        remaining: nil,
+                        breakdown: total.map { UsageBreakdown(included: nil, bonus: nil, total: $0) },
+                        autoPercentUsed: auto,
+                        apiPercentUsed: api,
+                        totalPercentUsed: nil
+                    ),
+                    onDemand: nil,
+                    overall: overallLimit.map { OverallUsage(enabled: nil, used: nil, limit: $0, remaining: nil) }
+                ),
+                teamUsage: nil
+            )
+        }
+        let shot = ultraSummary(auto: 98, api: 100, total: 318_632, apiLimit: 40_000, overallLimit: nil)
+        precondition(shot.cursorModelsLimitCents == 284_318)
+        precondition(shot.includedLimitCents == 324_318)
+        precondition((shot.includedLimitCents ?? 0) - (shot.includedUsedCents ?? 0) == 5_686)
+        precondition(shot.quotaPoolCents == 324_318)
+        let inflated = ultraSummary(auto: 98, api: 100, total: 318_632, apiLimit: 40_000, overallLimit: 440_000)
+        precondition(inflated.includedLimitCents == 324_318)
+        precondition(inflated.cursorModelsLimitCents == 284_318)
+        let full = ultraSummary(auto: 100, api: 100, total: 318_632, apiLimit: 40_000, overallLimit: nil)
+        precondition(full.cursorModelsLimitCents == 278_632)
+        precondition(full.includedLimitCents == 318_632)
+        let fresh = ultraSummary(auto: 0, api: nil, total: nil, apiLimit: nil, overallLimit: nil)
+        precondition(fresh.cursorModelsLimitCents == 400_000)
+        precondition(fresh.includedLimitCents == 440_000)
+
         L10n.selfCheck()
         TokenProvider.selfCheck()
     }
