@@ -11,11 +11,27 @@ enum L10n {
         return table[key] ?? en[key] ?? key
     }
 
-    static func resets(in days: Int, _ preference: String) -> String {
+    /// Remaining time until billing reset. Omits zero units except seconds; never negative.
+    static func resets(in remaining: TimeInterval, _ preference: String) -> String {
+        let total = max(0, Int(remaining))
+        let days = total / 86_400
+        let hours = (total % 86_400) / 3_600
+        let minutes = (total % 3_600) / 60
+        let seconds = total % 60
         if resolve(preference) == "th" {
-            return "รีเซ็ตใน \(days) วัน"
+            var parts: [String] = []
+            if days > 0 { parts.append("\(days) วัน") }
+            if hours > 0 { parts.append("\(hours) ชม.") }
+            if minutes > 0 { parts.append("\(minutes) นาที") }
+            parts.append("\(seconds) วิ")
+            return "รีเซ็ตใน \(parts.joined(separator: " "))"
         }
-        return days == 1 ? "Resets in 1 day" : "Resets in \(days) days"
+        var parts: [String] = []
+        if days > 0 { parts.append("\(days)d") }
+        if hours > 0 { parts.append("\(hours)h") }
+        if minutes > 0 { parts.append("\(minutes)m") }
+        parts.append("\(seconds)s")
+        return "Resets in \(parts.joined(separator: " "))"
     }
 
     static func workingDays(_ count: Int, _ preference: String) -> String {
@@ -135,6 +151,11 @@ enum L10n {
         precondition(workingDays(1, "en") == "1 working day")
         precondition(todayTitle(workingDays: 22, "en") == "Today (22 working days)")
         precondition(todayTitle(workingDays: 22, "th") == "วันนี้ (22 วันทำการ)")
+        precondition(resets(in: 2 * 86_400 + 5 * 3_600 + 12, "en") == "Resets in 2d 5h 12s")
+        precondition(resets(in: 2 * 86_400 + 5 * 3_600 + 12, "th") == "รีเซ็ตใน 2 วัน 5 ชม. 12 วิ")
+        precondition(resets(in: 3_600 + 90, "en") == "Resets in 1h 1m 30s")
+        precondition(resets(in: 45, "en") == "Resets in 45s")
+        precondition(resets(in: -3, "en") == "Resets in 0s")
         precondition(t("composer", "th") == "คอมโพเซอร์")
         let system = resolve("system")
         precondition(system == "th" || system == "en")

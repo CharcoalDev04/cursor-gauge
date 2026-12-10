@@ -144,9 +144,12 @@ struct PanelView: View {
                 Text(planName)
                     .foregroundStyle(.secondary)
             }
-            Text(cycleLine)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(cycleLine(at: context.date))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
             Text(L10n.todayInZone(store.timeZoneLabel, language))
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 7)
@@ -373,7 +376,7 @@ struct PanelView: View {
         return store.planDisplayName
     }
 
-    private var cycleLine: String {
+    private func cycleLine(at now: Date) -> String {
         guard let start = store.billingCycleStartDate, let end = store.billingCycleEndDate else {
             return L10n.t("cycleUnavailable", language)
         }
@@ -381,9 +384,7 @@ struct PanelView: View {
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         var line = "\(formatter.string(from: start)) – \(formatter.string(from: end))"
-        if let days = store.daysUntilReset {
-            line += " · \(L10n.resets(in: days, language))"
-        }
+        line += " · \(L10n.resets(in: end.timeIntervalSince(now), language))"
         return line
     }
 
