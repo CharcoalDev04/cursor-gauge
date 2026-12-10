@@ -261,10 +261,26 @@ final class UsageStore: ObservableObject {
         return count > 0 ? count : nil
     }
 
-    /// (Composer limit + API limit) divided by working days in the billing cycle.
+    /// Mon–Fri days left in the cycle from today (inclusive). At least 1.
+    var remainingWorkingDaysInCycle: Int? {
+        guard let end = billingCycleEndDate else { return nil }
+        return UsageMath.remainingWorkingDays(from: Date(), cycleEnd: end)
+    }
+
+    /// Fixed: pool ÷ working days. Rebalance (opt-in): remaining-at-day-start ÷ remaining working days.
     var dailyBudgetCents: Int? {
         guard let pool = summary?.quotaPoolCents, let workingDaysInCycle else { return nil }
-        return pool / workingDaysInCycle
+        let rebalance = UserDefaults.standard.bool(forKey: MenuBarPrefs.rebalanceDailyBudgetKey)
+        guard rebalance else { return pool / workingDaysInCycle }
+        guard let used = includedUsedCreditsCents, let remainingDays = remainingWorkingDaysInCycle else {
+            return pool / workingDaysInCycle
+        }
+        let remaining = UsageMath.remainingPoolAtDayStartCents(
+            poolCents: pool,
+            usedCents: used,
+            todaySpendCents: todaySpendCents ?? 0
+        )
+        return UsageMath.rebalancedDailyBudgetCents(remainingCents: remaining, remainingWorkingDays: remainingDays)
     }
 
     /// Today's spend as a percentage of the daily budget. Can exceed 100%.

@@ -8,6 +8,7 @@ enum MenuBarPrefs {
     static let showAgentsKey = "menuBarShowAgents"
     static let showGaugeKey = "menuBarShowGauge"
     static let showRemainingKey = "menuBarShowRemaining"
+    static let rebalanceDailyBudgetKey = "rebalanceDailyBudget"
     static let languageKey = "uiLanguage"
 }
 
@@ -120,11 +121,13 @@ struct MenuBarLabel: View {
     @AppStorage(MenuBarPrefs.showAgentsKey) private var showAgents = true
     @AppStorage(MenuBarPrefs.showGaugeKey) private var showGauge = true
     @AppStorage(MenuBarPrefs.showRemainingKey) private var showRemaining = false
+    @AppStorage(MenuBarPrefs.rebalanceDailyBudgetKey) private var rebalanceDailyBudget = false
     @AppStorage(MenuBarPrefs.languageKey) private var language = "system"
     @StateObject private var chrome = MenuBarChromeMonitor()
 
     var body: some View {
         let _ = chrome.isDark
+        let _ = rebalanceDailyBudget
         if store.summary == nil {
             Text(store.menuBarLabel)
                 .monospacedDigit()

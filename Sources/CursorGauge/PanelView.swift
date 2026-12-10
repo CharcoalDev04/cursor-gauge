@@ -13,6 +13,7 @@ struct PanelView: View {
     @AppStorage(MenuBarPrefs.showAgentsKey) private var showAgents = true
     @AppStorage(MenuBarPrefs.showGaugeKey) private var showGauge = true
     @AppStorage(MenuBarPrefs.showRemainingKey) private var showRemaining = false
+    @AppStorage(MenuBarPrefs.rebalanceDailyBudgetKey) private var rebalanceDailyBudget = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -103,6 +104,7 @@ struct PanelView: View {
             Text(L10n.t("allOffHint", language))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+            toggle("rebalanceDailyBudget", $rebalanceDailyBudget)
 
             HStack {
                 Button(L10n.t("checkUpdates", language)) {

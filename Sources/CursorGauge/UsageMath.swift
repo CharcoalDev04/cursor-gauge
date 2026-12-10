@@ -57,6 +57,31 @@ enum UsageMath {
         return Double(usedCents) / Double(limitCents) * 100
     }
 
+    /// Remaining quota pool as of day start: pool − used + todaySpend (today still counts against today's budget).
+    static func remainingPoolAtDayStartCents(poolCents: Int, usedCents: Int, todaySpendCents: Int) -> Int {
+        max(poolCents - usedCents + todaySpendCents, 0)
+    }
+
+    /// Mon–Fri days from `from` (inclusive) to `cycleEnd` (exclusive). At least 1.
+    static func remainingWorkingDays(from: Date, cycleEnd: Date, calendar: Calendar = .current) -> Int {
+        let start = calendar.startOfDay(for: from)
+        let lastDay = calendar.startOfDay(for: cycleEnd)
+        guard start < lastDay else { return 1 }
+        var count = 0
+        var day = start
+        while day < lastDay {
+            if !calendar.isDateInWeekend(day) { count += 1 }
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return max(count, 1)
+    }
+
+    /// Remaining pool ÷ remaining working days (rebalance mode).
+    static func rebalancedDailyBudgetCents(remainingCents: Int, remainingWorkingDays: Int) -> Int {
+        remainingCents / max(remainingWorkingDays, 1)
+    }
+
     static func gmtLabel(timeZone: TimeZone = .current, date: Date = Date()) -> String {
         let seconds = timeZone.secondsFromGMT(for: date)
         let sign = seconds >= 0 ? "+" : "-"
@@ -95,6 +120,18 @@ enum UsageMath {
         precondition(Int(poolPercent(usedCents: 200_000, limitCents: 400_000).rounded()) == 50)
         precondition(Int(poolPercent(usedCents: 200_000, limitCents: 440_000).rounded()) == 45)
         precondition((400_000 + 40_000) / 22 == 20_000)
+        precondition(remainingPoolAtDayStartCents(poolCents: 100_000, usedCents: 40_000, todaySpendCents: 5_000) == 65_000)
+        precondition(remainingPoolAtDayStartCents(poolCents: 100_000, usedCents: 120_000, todaySpendCents: 5_000) == 0)
+        precondition(rebalancedDailyBudgetCents(remainingCents: 100_000, remainingWorkingDays: 5) == 20_000)
+        precondition(rebalancedDailyBudgetCents(remainingCents: 5_000, remainingWorkingDays: 1) == 5_000)
+        precondition(rebalancedDailyBudgetCents(remainingCents: 0, remainingWorkingDays: 3) == 0)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        // Thu 1970-01-01 → Mon 1970-01-05 exclusive end Fri 1970-01-09 → Thu,Fri,Mon,Tue,Wed,Thu = 6
+        let thu = Date(timeIntervalSince1970: 0)
+        let nextFri = Date(timeIntervalSince1970: 8 * 86_400)
+        precondition(remainingWorkingDays(from: thu, cycleEnd: nextFri, calendar: cal) == 6)
+        precondition(remainingWorkingDays(from: nextFri, cycleEnd: nextFri, calendar: cal) == 1)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "pro", otherModelsLimit: nil) == 22_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "pro_plus", otherModelsLimit: nil) == 67_000)
         precondition(UsageCredits.minimumIncludedPoolCents(for: "ultra", otherModelsLimit: nil) == 440_000)
