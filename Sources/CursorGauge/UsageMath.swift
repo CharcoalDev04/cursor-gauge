@@ -82,6 +82,12 @@ enum UsageMath {
         remainingCents / max(remainingWorkingDays, 1)
     }
 
+    /// Same calendar day → reuse locked cents. New day / missing lock → nil (caller recomputes).
+    static func lockedBudgetCents(today: String, storedDay: String?, storedCents: Int?) -> Int? {
+        guard let storedDay, storedDay == today, let storedCents else { return nil }
+        return storedCents
+    }
+
     static func gmtLabel(timeZone: TimeZone = .current, date: Date = Date()) -> String {
         let seconds = timeZone.secondsFromGMT(for: date)
         let sign = seconds >= 0 ? "+" : "-"
@@ -125,6 +131,12 @@ enum UsageMath {
         precondition(rebalancedDailyBudgetCents(remainingCents: 100_000, remainingWorkingDays: 5) == 20_000)
         precondition(rebalancedDailyBudgetCents(remainingCents: 5_000, remainingWorkingDays: 1) == 5_000)
         precondition(rebalancedDailyBudgetCents(remainingCents: 0, remainingWorkingDays: 3) == 0)
+        // Same day keeps lock even if used/spend would change the live formula.
+        precondition(lockedBudgetCents(today: "2026-03-11", storedDay: "2026-03-11", storedCents: 20_000) == 20_000)
+        precondition(lockedBudgetCents(today: "2026-03-11", storedDay: "2026-03-11", storedCents: 20_000) == 20_000)
+        precondition(lockedBudgetCents(today: "2026-03-12", storedDay: "2026-03-11", storedCents: 20_000) == nil)
+        precondition(lockedBudgetCents(today: "2026-03-11", storedDay: nil, storedCents: 20_000) == nil)
+        precondition(lockedBudgetCents(today: "2026-03-11", storedDay: "2026-03-11", storedCents: nil) == nil)
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
         // Thu 1970-01-01 → Mon 1970-01-05 exclusive end Fri 1970-01-09 → Thu,Fri,Mon,Tue,Wed,Thu = 6

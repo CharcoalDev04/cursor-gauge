@@ -267,11 +267,26 @@ final class UsageStore: ObservableObject {
         return UsageMath.remainingWorkingDays(from: Date(), cycleEnd: end)
     }
 
-    /// Fixed: pool ÷ working days. Rebalance (opt-in): remaining-at-day-start ÷ remaining working days.
+    /// Fixed: pool ÷ working days. Rebalance (opt-in): lock remaining-at-day-start ÷ remaining working days once per calendar day.
     var dailyBudgetCents: Int? {
         guard let pool = summary?.quotaPoolCents, let workingDaysInCycle else { return nil }
-        let rebalance = UserDefaults.standard.bool(forKey: MenuBarPrefs.rebalanceDailyBudgetKey)
-        guard rebalance else { return pool / workingDaysInCycle }
+        let defaults = UserDefaults.standard
+        let rebalance = defaults.bool(forKey: MenuBarPrefs.rebalanceDailyBudgetKey)
+        guard rebalance else {
+            if defaults.object(forKey: MenuBarPrefs.rebalanceBudgetDayKey) != nil {
+                defaults.removeObject(forKey: MenuBarPrefs.rebalanceBudgetDayKey)
+                defaults.removeObject(forKey: MenuBarPrefs.rebalanceBudgetCentsKey)
+            }
+            return pool / workingDaysInCycle
+        }
+        let today = UsageMath.dayString(Date(), timeZone: .current)
+        if let locked = UsageMath.lockedBudgetCents(
+            today: today,
+            storedDay: defaults.string(forKey: MenuBarPrefs.rebalanceBudgetDayKey),
+            storedCents: defaults.object(forKey: MenuBarPrefs.rebalanceBudgetCentsKey) as? Int
+        ) {
+            return locked
+        }
         guard let used = includedUsedCreditsCents, let remainingDays = remainingWorkingDaysInCycle else {
             return pool / workingDaysInCycle
         }
@@ -280,7 +295,13 @@ final class UsageStore: ObservableObject {
             usedCents: used,
             todaySpendCents: todaySpendCents ?? 0
         )
-        return UsageMath.rebalancedDailyBudgetCents(remainingCents: remaining, remainingWorkingDays: remainingDays)
+        let cents = UsageMath.rebalancedDailyBudgetCents(
+            remainingCents: remaining,
+            remainingWorkingDays: remainingDays
+        )
+        defaults.set(today, forKey: MenuBarPrefs.rebalanceBudgetDayKey)
+        defaults.set(cents, forKey: MenuBarPrefs.rebalanceBudgetCentsKey)
+        return cents
     }
 
     /// Today's spend as a percentage of the daily budget. Can exceed 100%.

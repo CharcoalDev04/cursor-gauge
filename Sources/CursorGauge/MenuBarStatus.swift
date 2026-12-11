@@ -9,6 +9,9 @@ enum MenuBarPrefs {
     static let showGaugeKey = "menuBarShowGauge"
     static let showRemainingKey = "menuBarShowRemaining"
     static let rebalanceDailyBudgetKey = "rebalanceDailyBudget"
+    /// `yyyy-MM-dd` (app TZ) the locked rebalance budget belongs to.
+    static let rebalanceBudgetDayKey = "rebalanceBudgetDay"
+    static let rebalanceBudgetCentsKey = "rebalanceBudgetCents"
     static let languageKey = "uiLanguage"
 }
 
